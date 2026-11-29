@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Asan Hisab – آسان حساب</title>
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1d2a24;--mu:#6b7a72;--ac:#0f7b5f;--ac2:#e6f4ef;--bd:#dfe5e0;--rd:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#111815;--card:#1a241f;--tx:#e8efeb;--mu:#93a39a;--ac:#35c29a;--ac2:#1d322a;--bd:#2b3a33;--rd:#ff7a6b}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0}h2{font-size:17px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);width:100%;margin:4px 0}
+button{background:var(--ac);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.alt{background:var(--ac2);color:var(--ac)}button.sm{width:auto;padding:6px 10px;font-size:13px;margin:0}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.between{justify-content:space-between}
+.mu{color:var(--mu);font-size:14px}.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.tabs button.on{background:var(--ac);color:#fff}.pos{color:var(--ac)}.neg{color:var(--rd)}
+.err{color:var(--rd);min-height:20px;font-size:14px}.hide{display:none}
+.tx{padding:9px 0;border-top:1px solid var(--bd)}.tx:first-of-type{border-top:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Asan Hisab <span dir="rtl">آسان حساب</span></h1>
+<div id="err" class="err"></div>
+
+<!-- AUTH -->
+<div id="auth">
+ <div class="card"><h2>Join your group</h2>
+  <input id="lc" placeholder="Organization code" autocapitalize="off">
+  <input id="lp" type="password" placeholder="Group password">
+  <button onclick="login()">Enter</button></div>
+ <div class="card"><h2>Create a group (admin)</h2>
+  <p class="mu">You register with email so you can always recover your admin passcode.</p>
+  <div id="s1"><input id="em" type="email" placeholder="Admin email">
+   <button class="alt" onclick="sendOtp()">Send me a code</button></div>
+  <div id="s2" class="hide"><input id="otp" inputmode="numeric" placeholder="Code from your email">
+   <button class="alt" onclick="verifyOtp()">Verify</button></div>
+  <div id="s3" class="hide">
+   <input id="gn" placeholder="Group name (e.g. Flat 12 students)">
+   <input id="gc" placeholder="Organization code (share with roommates)" autocapitalize="off">
+   <input id="gp" type="password" placeholder="Shared group password">
+   <input id="ga" type="password" placeholder="Admin passcode (keep secret)">
+   <button onclick="createOrg()">Create group</button></div>
+  <button class="sm alt hide" id="rbtn" onclick="resetPc()" style="margin-top:8px">Forgot admin passcode?</button>
+  <div class="mu" style="margin-top:8px">Already an admin? <a href="#" onclick="adminSignin();return false">Sign in with email</a> to create a group or reset your passcode.</div>
+ </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hide">
+ <div class="row between"><b id="oname"></b><button class="sm alt" onclick="logout()">Leave</button></div>
+ <div class="tabs" style="margin-top:10px">
+  <button id="t1" class="on" onclick="tab(1)">Hisab</button>
+  <button id="t2" onclick="tab(2)">Duties</button>
+  <button id="t3" onclick="tab(3)">People</button></div>
+
+ <div id="p1">
+  <div class="card"><h2>Add expense</h2>
+   <select id="xm"></select>
+   <input id="xa" type="number" inputmode="decimal" placeholder="Amount (Rs)">
+   <input id="xn" placeholder="What for?">
+   <button onclick="addTx()">Save (locks automatically)</button></div>
+  <div class="card"><h2>Balances</h2><div id="bal"></div></div>
+  <div class="card"><h2>Entries</h2><div id="txs"></div></div>
+ </div>
+
+ <div id="p2" class="hide">
+  <div class="card"><h2>This week</h2><div id="asg"></div>
+   <button onclick="rotate()">Assign / rotate this week</button></div>
+  <div class="card"><h2>Add duty</h2>
+   <input id="dt" placeholder="e.g. Cooking, Cleaning, Dishes">
+   <button class="alt" onclick="addTask()">Add duty</button><div id="tl" class="mu"></div></div>
+ </div>
+
+ <div id="p3" class="hide">
+  <div class="card"><h2>Add person</h2><input id="mn" placeholder="Name">
+   <button onclick="addMem()">Add</button><div id="ml" class="mu" style="margin-top:8px"></div></div>
+ </div>
+</div>
+</main>
+
+<script>
+const URL_='https://znoedloxzhiijkrtjuud.supabase.co', KEY='sb_publishable_6_OcoxQvhc--mJ1BX_3LFQ_QRwWV6GP';
+let jwt=null, S=null, C=null, P=null;
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const err=m=>{$('err').textContent=m||''};
+async function api(path,body,token){
+  const r=await fetch(URL_+path,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+(token||KEY)},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.message||j.msg||j.error_description||'Something went wrong');
+  return j;
+}
+const rpc=(fn,a,token)=>api('/rest/v1/rpc/'+fn,a,token);
+const call=async(fn,a)=>{err();try{return await rpc(fn,{p_code:C,p_pass:P,...a})}catch(e){err(e.message);throw e}};
+
+/* admin email sign-in (OTP) */
+function adminSignin(){$('s1').classList.remove('hide');$('rbtn').classList.remove('hide');$('em').focus()}
+async function sendOtp(){try{err();await api('/auth/v1/otp',{email:$('em').value.trim(),create_user:true});$('s2').classList.remove('hide');err('Code sent – check your email.')}catch(e){err(e.message)}}
+async function verifyOtp(){try{err();const j=await api('/auth/v1/verify',{type:'email',email:$('em').value.trim(),token:$('otp').value.trim()});jwt=j.access_token;$('s1').classList.add('hide');$('s2').classList.add('hide');$('s3').classList.remove('hide');$('rbtn').classList.remove('hide');err('Email verified.')}catch(e){err(e.message)}}
+async function createOrg(){try{err();await rpc('ah_create_org',{p_name:$('gn').value,p_code:$('gc').value,p_pass:$('gp').value,p_passcode:$('ga').value},jwt);$('lc').value=$('gc').value;$('lp').value=$('gp').value;await login()}catch(e){err(e.message)}}
+async function resetPc(){if(!jwt){err('Verify your email first.');return}const c=prompt('Organization code:'),n=c&&prompt('New admin passcode (4+ characters):');if(!n)return;try{await rpc('ah_reset_passcode',{p_code:c,p_new:n},jwt);err('Admin passcode updated.')}catch(e){err(e.message)}}
+
+/* login */
+async function login(){C=$('lc').value.trim().toLowerCase();P=$('lp').value;try{await load();sessionStorage.setItem('ah',JSON.stringify({C,P}));$('auth').classList.add('hide');$('app').classList.remove('hide')}catch(e){}}
+function logout(){sessionStorage.removeItem('ah');location.reload()}
+async function load(){S=await call('ah_state',{});render()}
+function tab(n){[1,2,3].forEach(i=>{$('p'+i).classList.toggle('hide',i!==n);$('t'+i).classList.toggle('on',i===n)})}
+const name=id=>(S.members.find(m=>m.id===id)||{}).name||'?', fmt=n=>'Rs '+Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
+function monday(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10)}
+
+function render(){
+  $('oname').textContent=S.org.name;
+  $('xm').innerHTML=S.members.map(m=>`<option value="${m.id}">${esc(m.name)} paid</option>`).join('');
+  const total=S.txns.reduce((s,t)=>s+ +t.amount,0), n=S.members.length||1, share=total/n;
+  $('bal').innerHTML=S.members.length?`<div class="mu">Total ${fmt(total)} · each share ${fmt(share)}</div>`+S.members.map(m=>{
+    const paid=S.txns.filter(t=>t.member_id===m.id).reduce((s,t)=>s+ +t.amount,0),d=paid-share;
+    return `<div class="row between tx"><span>${esc(m.name)}</span><b class="${d>=0?'pos':'neg'}">${d>=0?'gets back ':'owes '}${fmt(Math.abs(d))}</b></div>`}).join(''):'<span class="mu">Add people first (People tab).</span>';
+  $('txs').innerHTML=S.txns.map(t=>`<div class="tx"><div class="row between"><span><b>${fmt(t.amount)}</b> · ${esc(name(t.member_id))}</span>
+    <span class="mu">${t.tx_date}</span></div><div class="mu">${esc(t.note)}</div>
+    <div class="row" style="margin-top:6px;justify-content:flex-start"><button class="sm alt" style="flex:0" onclick="lock('${t.id}',${!t.locked})">${t.locked?'🔒 Unlock':'🔓 Lock'}</button>
+    ${t.locked?'':`<button class="sm alt" style="flex:0" onclick="del('${t.id}')">Delete</button>`}</div></div>`).join('')||'<span class="mu">No entries yet.</span>';
+  const w=monday(),tk=Object.fromEntries(S.tasks.map(t=>[t.id,t.title]));
+  const cur=S.assigns.filter(a=>a.week_start===w);
+  $('asg').innerHTML=cur.map(a=>`<div class="row between tx"><span>${esc(tk[a.task_id]||'')}</span><b>${esc(name(a.member_id))}</b></div>`).join('')||'<span class="mu">Not assigned yet.</span>';
+  $('tl').textContent=S.tasks.length?'Duties: '+S.tasks.map(t=>t.title).join(', '):'';
+  $('ml').textContent=S.members.length?S.members.map(m=>m.name).join(', '):'';
+}
+async function addMem(){const v=$('mn').value.trim();if(!v)return;await call('ah_add_member',{p_name:v});$('mn').value='';load()}
+async function addTx(){const a=parseFloat($('xa').value);if(!(a>0)||!$('xm').value){err('Choose who paid and enter an amount.');return}
+  await call('ah_add_txn',{p_member:$('xm').value,p_amount:a,p_note:$('xn').value,p_date:null});$('xa').value='';$('xn').value='';load()}
+async function lock(id,v){const p=prompt('Admin passcode:');if(p)try{await call('ah_set_lock',{p_txn:id,p_locked:v,p_passcode:p});load()}catch(e){}}
+async function del(id){const p=prompt('Admin passcode:');if(p)try{await call('ah_delete_txn',{p_txn:id,p_passcode:p});load()}catch(e){}}
+async function addTask(){const v=$('dt').value.trim();if(!v)return;await call('ah_add_task',{p_title:v});$('dt').value='';load()}
+async function rotate(){await call('ah_rotate',{p_week:monday()});load()}
+
+try{const s=JSON.parse(sessionStorage.getItem('ah'));if(s){$('lc').value=s.C;$('lp').value=s.P;login()}}catch(e){}
+</script>
+</body>
+</html>
