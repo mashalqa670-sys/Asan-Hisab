@@ -98,7 +98,7 @@ const call=async(fn,a)=>{err();try{return await rpc(fn,{p_code:C,p_pass:P,...a})
 
 /* admin email sign-in (OTP) */
 function adminSignin(){$('s1').classList.remove('hide');$('rbtn').classList.remove('hide');$('em').focus()}
-async function sendOtp(){try{err();await api('/auth/v1/otp',{email:$('em').value.trim(),create_user:true});$('s2').classList.remove('hide');err('Code sent – check your email.')}catch(e){err(e.message)}}
+async function sendOtp(){try{err();await api('/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:$('em').value.trim(),create_user:true});$('s2').classList.remove('hide');err('Code sent – check your email.')}catch(e){err(e.message)}}
 async function verifyOtp(){try{err();const j=await api('/auth/v1/verify',{type:'email',email:$('em').value.trim(),token:$('otp').value.trim()});jwt=j.access_token;$('s1').classList.add('hide');$('s2').classList.add('hide');$('s3').classList.remove('hide');$('rbtn').classList.remove('hide');err('Email verified.')}catch(e){err(e.message)}}
 async function createOrg(){try{err();await rpc('ah_create_org',{p_name:$('gn').value,p_code:$('gc').value,p_pass:$('gp').value,p_passcode:$('ga').value},jwt);$('lc').value=$('gc').value;$('lp').value=$('gp').value;await login()}catch(e){err(e.message)}}
 async function resetPc(){if(!jwt){err('Verify your email first.');return}const c=prompt('Organization code:'),n=c&&prompt('New admin passcode (4+ characters):');if(!n)return;try{await rpc('ah_reset_passcode',{p_code:c,p_new:n},jwt);err('Admin passcode updated.')}catch(e){err(e.message)}}
@@ -136,6 +136,10 @@ async function del(id){const p=prompt('Admin passcode:');if(p)try{await call('ah
 async function addTask(){const v=$('dt').value.trim();if(!v)return;await call('ah_add_task',{p_title:v});$('dt').value='';load()}
 async function rotate(){await call('ah_rotate',{p_week:monday()});load()}
 
+(function(){const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('error_description')){err(h.get('error_description').replace(/\+/g,' '));history.replaceState(null,'',location.pathname);return}
+  if(h.get('access_token')){jwt=h.get('access_token');history.replaceState(null,'',location.pathname);
+    $('s1').classList.add('hide');$('s3').classList.remove('hide');$('rbtn').classList.remove('hide');err('Email verified. Now create your group.')}})();
 try{const s=JSON.parse(sessionStorage.getItem('ah'));if(s){$('lc').value=s.C;$('lp').value=s.P;login()}}catch(e){}
 </script>
 </body>
